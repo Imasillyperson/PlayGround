@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#09060a">
+<title>Mortal Kombat: Vault of Tartarus</title>
+<meta name="description" content="A fan-made Mortal Kombat dungeon crawler. Descend into the Vault of Tartarus, survive five chambers, and finish your foes.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230b0709' stroke='%23e3b45c' stroke-width='3'/%3E%3Cpath d='M16 40c8-2 10-16 20-18 6-1 10 2 12 6-6-2-10 1-12 6-3 6 0 10 6 12-8 4-20 2-26-6z' fill='%23ff8a2a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app" data-screen="title">
+  <canvas id="stage" aria-label="Game arena"></canvas>
+  <div id="vignette" aria-hidden="true"></div>
+  <div id="lowHp" aria-hidden="true"></div>
+  <div id="hurtFlash" aria-hidden="true"></div>
+  <div id="letterTop" class="letterbox" aria-hidden="true"></div>
+  <div id="letterBottom" class="letterbox" aria-hidden="true"></div>
+
+  <!-- ===================== IN-GAME HUD ===================== -->
+  <div id="hud" class="hidden" aria-live="off">
+    <div class="hud-top">
+      <div class="player-panel">
+        <div class="portrait-frame">
+          <canvas id="hudPortrait" width="220" height="220" aria-hidden="true"></canvas>
+          <span class="portrait-ring"></span>
+        </div>
+        <div class="player-bars">
+          <div class="player-id">
+            <span id="hudName">SCORPION</span>
+            <span id="hudRole">HELLFIRE RONIN</span>
+          </div>
+          <div class="hp-wrap">
+            <div class="bar hp-bar">
+              <div id="hpLag" class="hp-lag"></div>
+              <div id="hpFill" class="hp-fill"></div>
+              <div class="bar-segments"></div>
+            </div>
+            <span id="hpText" class="hp-text">220 / 220</span>
+          </div>
+          <div class="wrath-row">
+            <span class="wrath-label">WRATH</span>
+            <div class="bar wrath-bar"><div id="wrathFill" class="wrath-fill"></div></div>
+            <span id="wrathText" class="wrath-text">50</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="chamber-panel">
+        <div class="chamber-tag">
+          <span id="chamberRoman" class="chamber-roman">CHAMBER I</span>
+          <span class="chamber-dot">◆</span>
+          <span id="chamberName" class="chamber-title">THE BONE GATE</span>
+        </div>
+        <div id="wavePips" class="wave-pips" aria-hidden="true"></div>
+        <div id="bossBar" class="boss-bar hidden">
+          <div class="boss-head">
+            <span id="bossName">MALGOR, THE SOULBOUND</span>
+            <span id="bossHpText">520 / 520</span>
+          </div>
+          <div class="bar boss-track"><div id="bossFill" class="boss-fill"></div><div class="bar-segments"></div></div>
+        </div>
+      </div>
+
+      <div class="score-panel">
+        <div class="score-block">
+          <span class="score-label">SCORE</span>
+          <span id="scoreVal" class="score-value">0</span>
+        </div>
+        <div class="score-sub">
+          <span><i class="ic" style="--icon:url('assets/icons/burning-skull.svg')"></i> <b id="killsVal">0</b> SLAIN</span>
+          <span>BEST <b id="bestHud">0</b></span>
+        </div>
+        <div class="hud-buttons">
+          <button id="muteBtn" class="icon-btn" type="button" aria-label="Toggle sound" title="Toggle sound (M)">
+            <svg class="ico-sound" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zm-2.5-8v2.1a7 7 0 0 1 0 11.8V20a9 9 0 0 0 0-16z"/></svg>
+            <svg class="ico-muted" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4zm15.6 3 2.1-2.1-1.4-1.4-2.1 2.1-2.1-2.1-1.4 1.4 2.1 2.1-2.1 2.1 1.4 1.4 2.1-2.1 2.1 2.1 1.4-1.4-2.1-2.1z"/></svg>
+          </button>
+          <button id="pauseBtn" class="icon-btn" type="button" aria-label="Pause game" title="Pause (Esc)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="banner" class="banner" aria-live="polite">
+      <div id="bannerKicker" class="banner-kicker">CHAMBER I</div>
+      <div id="bannerTitle" class="banner-title">THE BONE GATE</div>
+      <div id="bannerSub" class="banner-sub"></div>
+    </div>
+
+    <div id="combo" class="combo" aria-hidden="true">
+      <span id="comboNum" class="combo-num">0</span>
+      <span class="combo-label">HIT COMBO</span>
+    </div>
+
+    <div id="finishCallout" class="finish-callout" aria-live="assertive">
+      <div class="finish-word">FINISH HIM</div>
+      <div id="finishHint" class="finish-hint">CLOSE IN AND PRESS <kbd>E</kbd></div>
+    </div>
+
+    <div id="actBar" class="action-bar">
+      <div class="action" id="actAttack" data-act="attack">
+        <span class="act-keys"><kbd>J</kbd><kbd>LMB</kbd></span>
+        <span class="act-main"><i class="ic" style="--icon:url('assets/icons/katana.svg')"></i><span>SLASH</span></span>
+      </div>
+      <div class="action" id="actHeavy" data-act="heavy">
+        <span class="act-keys"><kbd>K</kbd><kbd>RMB</kbd></span>
+        <span class="act-main"><i class="ic" style="--icon:url('assets/icons/winged-sword.svg')"></i><span>HEAVY</span></span>
+      </div>
+      <div class="action special" id="actSpecial" data-act="special">
+        <span class="act-cd"></span>
+        <span class="act-keys"><kbd>Q</kbd><kbd>L</kbd></span>
+        <span class="act-main"><i id="specialIcon" class="ic" style="--icon:url('assets/icons/fire-wave.svg')"></i><span id="specialName">HELLFIRE SPEAR</span></span>
+        <span class="act-cost">25–30 WRATH</span>
+      </div>
+      <div class="action" id="actDash" data-act="dash">
+        <span class="act-cd"></span>
+        <span class="act-keys"><kbd>SPACE</kbd></span>
+        <span class="act-main"><i class="ic" style="--icon:url('assets/icons/blood.svg')"></i><span>DASH</span></span>
+      </div>
+      <div class="action finisher" id="actFinish" data-act="finish">
+        <span class="act-keys"><kbd>E</kbd></span>
+        <span class="act-main"><i class="ic" style="--icon:url('assets/icons/burning-skull.svg')"></i><span>FATALITY</span></span>
+      </div>
+    </div>
+
+    <div id="toast" class="toast" role="status"></div>
+  </div>
+
+  <!-- ===================== TOUCH CONTROLS ===================== -->
+  <div id="touchUI" aria-hidden="true">
+    <div id="joystick" class="joystick">
+      <div class="joystick-ring"></div>
+      <div id="stickKnob" class="stick-knob"></div>
+      <span class="joystick-hint">MOVE</span>
+    </div>
+    <button id="tFinish" class="tfinish" type="button">
+      <i class="ic" style="--icon:url('assets/icons/burning-skull.svg')"></i>
+      <span>FINISH</span>
+    </button>
+    <div class="touch-cluster">
+      <button id="tAttack" class="tbtn t-attack" type="button" aria-label="Slash">
+        <i class="ic" style="--icon:url('assets/icons/katana.svg')"></i><span>SLASH</span>
+      </button>
+      <button id="tHeavy" class="tbtn t-heavy" type="button" aria-label="Heavy strike">
+        <i class="ic" style="--icon:url('assets/icons/winged-sword.svg')"></i><span>HEAVY</span>
+      </button>
+      <button id="tSpecial" class="tbtn t-special" type="button" aria-label="Special attack">
+        <i id="tSpecialIcon" class="ic" style="--icon:url('assets/icons/fire-wave.svg')"></i><span id="tSpecialName">SPEAR</span>
+      </button>
+      <button id="tDash" class="tbtn t-dash" type="button" aria-label="Dash">
+        <i class="ic" style="--icon:url('assets/icons/blood.svg')"></i><span>DASH</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ===================== FATALITY SPLASH ===================== -->
+  <div id="fatalitySplash" aria-hidden="true">
+    <div class="fatality-kicker">◆ FATALITY ◆</div>
+    <div class="fatality-word" data-text="FATALITY">FATALITY</div>
+    <div id="fatalityQuote" class="fatality-quote"></div>
+  </div>
+
+  <!-- ===================== TITLE SCREEN ===================== -->
+  <section id="titleScreen" class="screen title-screen" aria-label="Main menu">
+    <div class="title-top">
+      <span class="tribute-tag">UNOFFICIAL FAN TRIBUTE</span>
+      <button id="titleMuteBtn" class="icon-btn title-mute" type="button" aria-label="Toggle sound" title="Toggle sound (M)">
+        <svg class="ico-sound" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zm-2.5-8v2.1a7 7 0 0 1 0 11.8V20a9 9 0 0 0 0-16z"/></svg>
+        <svg class="ico-muted" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4zm15.6 3 2.1-2.1-1.4-1.4-2.1 2.1-2.1-2.1-1.4 1.4 2.1 2.1-2.1 2.1 1.4 1.4 2.1-2.1 2.1 2.1 1.4-1.4-2.1-2.1z"/></svg>
+      </button>
+    </div>
+
+    <div class="title-content">
+      <div class="logo-lockup">
+        <div class="emblem" aria-hidden="true">
+          <div class="emblem-ring"></div>
+          <div class="emblem-icon"><i class="ic" style="--icon:url('assets/icons/dragon-orb.svg')"></i></div>
+          <span class="emblem-gem"></span>
+        </div>
+        <div class="logo-text">
+          <h1 class="logo"><span class="logo-top">MORTAL</span><span class="logo-bottom">KOMBAT</span></h1>
+          <div class="subtitle"><span class="sub-line"></span><span class="sub-words">VAULT OF TARTARUS</span><span class="sub-line"></span></div>
+        </div>
+      </div>
+      <p class="tagline">Five chambers. Endless blood. <em>Finish them.</em></p>
+
+      <div class="select-row">
+        <div class="select-label"><span>CHOOSE YOUR KOMBATANT</span></div>
+        <div id="fighterCards" class="fighters" role="radiogroup" aria-label="Choose your fighter">
+          <button class="fighter-card selected" type="button" role="radio" aria-checked="true" data-fighter="scorpion" aria-label="Select Scorpion, Hellfire Ronin">
+            <span class="card-bg"></span>
+            <canvas class="fighter-portrait" data-fighter="scorpion" width="460" height="360" aria-hidden="true"></canvas>
+            <span class="card-index">01</span>
+            <span class="card-check">◆</span>
+            <span class="card-body">
+              <span class="fighter-name">SCORPION</span>
+              <span class="fighter-role">HELLFIRE RONIN</span>
+              <span class="fighter-desc">Spear. Drag. Burn.</span>
+              <span class="stat-row"><span>POWER</span><span class="pips" data-pips="3"></span></span>
+              <span class="stat-row"><span>SPEED</span><span class="pips" data-pips="3"></span></span>
+              <span class="stat-row"><span>ARCANA</span><span class="pips" data-pips="4"></span></span>
+            </span>
+          </button>
+          <button class="fighter-card" type="button" role="radio" aria-checked="false" data-fighter="subzero" aria-label="Select Sub-Zero, Cryomancer">
+            <span class="card-bg"></span>
+            <canvas class="fighter-portrait" data-fighter="subzero" width="460" height="360" aria-hidden="true"></canvas>
+            <span class="card-index">02</span>
+            <span class="card-check">◆</span>
+            <span class="card-body">
+              <span class="fighter-name">SUB-ZERO</span>
+              <span class="fighter-role">CRYOMANCER</span>
+              <span class="fighter-desc">Freeze. Shatter. Endure.</span>
+              <span class="stat-row"><span>POWER</span><span class="pips" data-pips="4"></span></span>
+              <span class="stat-row"><span>SPEED</span><span class="pips" data-pips="2"></span></span>
+              <span class="stat-row"><span>ARCANA</span><span class="pips" data-pips="4"></span></span>
+            </span>
+          </button>
+          <button class="fighter-card" type="button" role="radio" aria-checked="false" data-fighter="kitana" aria-label="Select Kitana, Fallen Princess">
+            <span class="card-bg"></span>
+            <canvas class="fighter-portrait" data-fighter="kitana" width="460" height="360" aria-hidden="true"></canvas>
+            <span class="card-index">03</span>
+            <span class="card-check">◆</span>
+            <span class="card-body">
+              <span class="fighter-name">KITANA</span>
+              <span class="fighter-role">FALLEN PRINCESS</span>
+              <span class="fighter-desc">Three fans. No mercy.</span>
+              <span class="stat-row"><span>POWER</span><span class="pips" data-pips="2"></span></span>
+              <span class="stat-row"><span>SPEED</span><span class="pips" data-pips="5"></span></span>
+              <span class="stat-row"><span>ARCANA</span><span class="pips" data-pips="4"></span></span>
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <div class="title-actions">
+        <button id="howBtn" class="btn-ghost" type="button">HOW TO PLAY</button>
+        <button id="playBtn" class="btn-play" type="button">
+          <span class="btn-play-glow"></span>
+          <span class="btn-play-text">PLAY</span>
+          <span class="btn-play-sub">ENTER THE VAULT</span>
+        </button>
+        <div class="best-chip">
+          <span class="best-chip-label">BEST RUN</span>
+          <span id="bestTitle" class="best-chip-value">NO RUN YET</span>
+        </div>
+      </div>
+      <div class="title-hint"><kbd>←</kbd><kbd>→</kbd> SELECT KOMBATANT <span>·</span> <kbd>ENTER</kbd> TO FIGHT</div>
+    </div>
+
+    <footer class="title-footer">
+      <span>Fan-made, non-commercial tribute. Not affiliated with NetherRealm Studios or Warner Bros.</span>
+      <span>Icons: game-icons.net (CC BY 3.0)</span>
+    </footer>
+  </section>
+
+  <!-- ===================== HOW TO PLAY ===================== -->
+  <section id="howModal" class="screen modal hidden" role="dialog" aria-modal="true" aria-labelledby="howTitle">
+    <div class="modal-panel">
+      <button id="howClose" class="modal-x" type="button" aria-label="Close">×</button>
+      <div class="panel-kicker">THE KOMBATANT'S CREED</div>
+      <h2 id="howTitle" class="panel-title">HOW TO FIGHT</h2>
+      <div class="how-grid">
+        <div class="how-item"><div class="how-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></div><div><b>MOVE</b><span>Mouse aims your strikes. On touch, use the left stick.</span></div></div>
+        <div class="how-item"><div class="how-keys"><kbd>J</kbd> / <kbd>LMB</kbd></div><div><b>SLASH COMBO</b><span>Tap up to three times for a chaining blade combo.</span></div></div>
+        <div class="how-item"><div class="how-keys"><kbd>K</kbd> / <kbd>RMB</kbd></div><div><b>HEAVY STRIKE</b><span>Slower, wider, and knocks enemies away.</span></div></div>
+        <div class="how-item"><div class="how-keys"><kbd>Q</kbd> / <kbd>L</kbd></div><div><b>SPECIAL</b><span>Spends Wrath. Each fighter has a signature arcana.</span></div></div>
+        <div class="how-item"><div class="how-keys"><kbd>SPACE</kbd></div><div><b>DASH</b><span>Brief invulnerability. Pass through attacks and projectiles.</span></div></div>
+        <div class="how-item finish-item"><div class="how-keys"><kbd>E</kbd></div><div><b>FATALITY</b><span>When the last foe falls to one knee, close in and press E (or tap FINISH) before the timer expires.</span></div></div>
+      </div>
+      <div class="how-tips">
+        <span><i class="ic" style="--icon:url('assets/icons/burning-skull.svg')"></i> Land hits to fill Wrath.</span>
+        <span><i class="ic" style="--icon:url('assets/icons/heart-bottle.svg')"></i> Every chamber clear lets you claim a boon.</span>
+        <span><i class="ic" style="--icon:url('assets/icons/rune-stone.svg')"></i> Frozen enemies take bonus damage.</span>
+      </div>
+      <button id="howOk" class="btn-play small" type="button"><span class="btn-play-text">READY</span></button>
+    </div>
+  </section>
+
+  <!-- ===================== REWARD SCREEN ===================== -->
+  <section id="rewardScreen" class="screen overlay-screen hidden" role="dialog" aria-modal="true" aria-labelledby="rewardTitle">
+    <div class="reward-inner">
+      <div id="rewardKicker" class="panel-kicker">CHAMBER I CLEARED</div>
+      <h2 id="rewardTitle" class="panel-title gold">CLAIM YOUR OFFERING</h2>
+      <div id="rewardStats" class="result-stats"></div>
+      <div id="boonCards" class="boons"></div>
+      <div class="reward-actions">
+        <button id="descendBtn" class="btn-play small" type="button" disabled><span class="btn-play-text">DESCEND</span></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== PAUSE ===================== -->
+  <section id="pauseScreen" class="screen overlay-screen pause hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+    <div class="pause-panel">
+      <div class="panel-kicker">THE BLOODLUST WAITS</div>
+      <h2 id="pauseTitle" class="panel-title gold">PAUSED</h2>
+      <div class="pause-actions">
+        <button id="resumeBtn" class="btn-play small" type="button"><span class="btn-play-text">RESUME</span></button>
+        <button id="restartChamberBtn" class="btn-ghost wide" type="button">RESTART CHAMBER</button>
+        <button id="quitBtn" class="btn-ghost wide" type="button">ABANDON RUN</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== GAME OVER ===================== -->
+  <section id="gameOverScreen" class="screen overlay-screen death hidden" role="dialog" aria-modal="true" aria-labelledby="deathTitle">
+    <div class="result-inner">
+      <div class="result-emblem death-emblem"><i class="ic" style="--icon:url('assets/icons/crowned-skull.svg')"></i></div>
+      <div class="panel-kicker red">YOUR SOUL JOINS THE VAULT</div>
+      <h2 id="deathTitle" class="result-title death-title">YOU DIED</h2>
+      <p id="deathSub" class="result-sub">The dungeon claims another challenger.</p>
+      <div id="deathStats" class="result-stats"></div>
+      <div class="result-actions">
+        <button id="retryBtn" class="btn-play small" type="button"><span class="btn-play-text">RISE AGAIN</span></button>
+        <button id="deathQuitBtn" class="btn-ghost wide" type="button">RETURN TO TITLE</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== VICTORY ===================== -->
+  <section id="victoryScreen" class="screen overlay-screen victory hidden" role="dialog" aria-modal="true" aria-labelledby="victoryTitle">
+    <div class="result-inner">
+      <div class="panel-kicker gold">THE VAULT IS SILENT</div>
+      <h2 id="victoryTitle" class="result-title victory-title">VICTORY</h2>
+      <div class="rank-wrap">
+        <div class="rank-ring"><span class="rank-label">RANK</span><span id="rankLetter" class="rank-letter">S</span></div>
+        <p id="victorySub" class="result-sub">Malgor's crown lies broken at your feet.</p>
+      </div>
+      <div id="victoryStats" class="result-stats"></div>
+      <div class="result-actions">
+        <button id="againBtn" class="btn-play small" type="button"><span class="btn-play-text">FIGHT AGAIN</span></button>
+        <button id="victoryQuitBtn" class="btn-ghost wide" type="button">RETURN TO TITLE</button>
+      </div>
+    </div>
+  </section>
+</div>
+<script src="game.js"></script>
+</body>
+</html>
